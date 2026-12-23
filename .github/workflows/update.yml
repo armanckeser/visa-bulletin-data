@@ -73,13 +73,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COUNT: ${{ steps.track.outputs.count }}
         run: |
-          title="A visa bulletin is overdue: fetching is blocked"
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json title --jq ".[] | select(.title==\"$title\") | .title")
+          # One issue per month, so an old one left open can't silence the next.
+          months=$(grep -oE 'raw/[0-9]{4}-[0-9]{2}' missing.md 2>/dev/null | cut -d/ -f2 | paste -sd' ' || true)
+          title="A visa bulletin is overdue: ${months:-unknown month}"
+          existing=$(gh issue list --state open --json title,author --jq ".[] | select(.author.is_bot and .title==\"$title\") | .title")
           if [ -z "$existing" ]; then
             {
-              echo "travel.state.gov blocked every automated route (plain fetch, Playwright, Wayback Machine, PDF) for $COUNT runs in a row."
+              echo "No automated route (plain fetch, Playwright, Wayback Machine, PDF) found it for $COUNT runs in a row. Either it is not published yet, the site is blocking us, or the PDF has a new file name."
               echo
-              echo "To add it by hand: open the PDF link below in a normal browser, then upload the file to this repo under the listed name (Add file > Upload files, works from a phone). The upload rebuilds the dataset within minutes; close this issue after."
+              echo "Check https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin.html in a normal browser. If the bulletin is there, download its PDF and upload it to this repo under the listed name (Add file > Upload files, works from a phone). The upload rebuilds the dataset within minutes and this issue closes itself."
               echo
               cat missing.md 2>/dev/null
               echo
@@ -87,3 +89,12 @@ jobs:
             } > issue.md
             gh issue create --title "$title" --body-file issue.md
           fi
+
+      - name: Close overdue issues once nothing is overdue
+        if: steps.fetch.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --json number,title,author \
+            --jq '.[] | select(.author.is_bot and (.title | startswith("A visa bulletin is overdue"))) | .number' |
+            xargs -r -I{} gh issue close {} --comment "Every bulletin due so far is in the dataset."

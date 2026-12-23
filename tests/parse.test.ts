@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseBulletin } from '../src/parse.js';
+import { bulletinPdfUrls } from '../src/months.js';
 
 const GOLDEN = ['2015-10', '2019-06', '2023-07', '2026-07'];
 
@@ -44,6 +45,11 @@ test('every raw bulletin parses with no duplicate keys', () => {
     assert.ok(rows.some((r) => r.chart === 'final_action' && r.kind === 'employment'), `${ym} missing employment FAD`);
     assert.ok(rows.some((r) => r.chart === 'final_action' && r.kind === 'family'), `${ym} missing family FAD`);
   }
+});
+
+test('the PDF names we try include the one the December 2026 page links', () => {
+  const linked = /href="([^"]*visabulletin[^"]*\.pdf)"/i.exec(fs.readFileSync('raw/2026-12.html', 'utf8'))![1];
+  assert.ok(bulletinPdfUrls('2026-12').includes(`https://travel.state.gov${linked}`), linked);
 });
 
 test('the PDF edition parses to the same rows as the web bulletin (2026-06)', async () => {
