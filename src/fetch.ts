@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { INDEX_URL, FIRST_BULLETIN, bulletinUrl, bulletinPdfUrl, monthsBetween, monthsFromIndex } from './months.js';
+import { INDEX_URL, FIRST_BULLETIN, bulletinUrl, bulletinPdfUrls, monthsBetween, monthsFromIndex } from './months.js';
 import { fetchLive, fetchWayback, fetchPdf, closeBrowser, sleep, BlockedError } from './http.js';
 import { pdfToHtml } from './pdf.js';
 import { parseBulletin } from './parse.js';
@@ -77,16 +77,21 @@ async function main() {
         html = await fetchWayback(url);
       } catch {
         // Last resort: the PDF edition (its /content/dam path is archived more often than the HTML page).
-        try {
-          const pdf = await fetchPdf(bulletinPdfUrl(ym));
-          parseBulletin(await pdfToHtml(new Uint8Array(pdf)), ym); // throws unless it parses cleanly
-          fs.writeFileSync(path.join(RAW, `${ym}.pdf`), pdf);
-          fetched++;
-          console.log(`${ym}: saved PDF (${pdf.length} bytes)`);
+        for (const pdfUrl of bulletinPdfUrls(ym)) {
+          try {
+            const pdf = await fetchPdf(pdfUrl);
+            parseBulletin(await pdfToHtml(new Uint8Array(pdf)), ym); // throws unless it parses cleanly
+            fs.writeFileSync(path.join(RAW, `${ym}.pdf`), pdf);
+            fetched++;
+            console.log(`${ym}: saved PDF (${pdf.length} bytes) from ${pdfUrl}`);
+            break;
+          } catch (e) {
+            if (!(e instanceof BlockedError)) console.log(`${ym}: PDF unusable: ${(e as Error).message}`);
+          }
+        }
+        if (have(ym)) {
           await sleep(DELAY_MS);
           continue;
-        } catch (e) {
-          if (!(e instanceof BlockedError)) console.log(`${ym}: PDF unusable: ${(e as Error).message}`);
         }
         if (probe.has(ym) && !overdue(ym)) console.log(`${ym}: not available (probe, probably unpublished)`);
         else {
@@ -113,7 +118,7 @@ async function main() {
   // Read by the workflow for the "blocked" issue body (not committed).
   fs.writeFileSync(
     'missing.md',
-    overdueMissing.map((ym) => `- \`raw/${ym}.pdf\` from ${bulletinPdfUrl(ym)}`).join('\n') + '\n',
+    overdueMissing.map((ym) => `- \`raw/${ym}.pdf\` from ${bulletinPdfUrls(ym).join(' or ')}`).join('\n') + '\n',
   );
   if (blocked > 0) process.exitCode = 2;
 }
