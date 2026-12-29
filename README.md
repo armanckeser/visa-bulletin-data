@@ -2,6 +2,8 @@
 
 A free, openly licensed, machine-readable dataset of the U.S. Department of State **Visa Bulletin**, with every monthly bulletin from **October 2015 (FY2016)** to the present, in CSV, JSON and SQLite. It updates itself daily through a GitHub Action.
 
+**See it in use:** [USCIS Tracker](https://uscis-tracker.armanckeser.com/bulletin/) charts every cutoff in this dataset, by category and country. Its [sample household](https://uscis-tracker.armanckeser.com/?sample) shows the same data estimating when a priority date comes up.
+
 <p align="center">
   <img src="img/eb2-cutoffs.svg" alt="EB-2 final action cutoff dates for rest of world, China and India, every bulletin from October 2015 to October 2026" width="760" />
   <br><sub>Drawn from <code>data/visa_bulletin.csv</code>: EB-2 final action cutoffs, every bulletin since FY2016.</sub>
